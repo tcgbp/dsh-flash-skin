@@ -10,7 +10,5 @@ node_modules/
 coverage/
 test-results/
 
-# Mnemon local runtime data (not project knowledge):
-# regenerate/change on every session; documents/ is the versioned knowledge layer.
-.mnemon/runtime/
-.mnemon/state/
+# Mnemon local runtime data — entire .mnemon is session/local state, never versioned.
+.mnemon/

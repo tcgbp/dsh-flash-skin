@@ -2146,8 +2146,9 @@ function CompositeLevelControl({
               <span className="flash-level-control__sum" title={`最终得分 = 加权 ${fmt(wBase)}${skillActive ? ` + 技能 ${fmt(skillBonus)}` : ""}${compActive ? ` + 压缩 ${fmt(compBonus)}` : ""} = ${fmt(displayScore)} (0..1)`}>{fmt(displayScore)}</span>
             </Fragment>
           )}
-          {/* 落帧映射的最终结果:只显示当前帧位,不再展示「加权得分 × 帧数」的中间算式。 */}
-          <i className="flash-level-control__arrow">→</i>
+          {/* 落帧映射的最终结果:只显示当前帧位,不再展示「加权得分 × 帧数」的中间算式。
+             * 该箭头衔接算式与落帧结果,在「隐藏算式」模式下不渲染。 */}
+          {showSummary && <i className="flash-level-control__arrow">→</i>}
           <span className="flash-level-control__score" title={`得分 ${fmt(displayScore * displayScale)} · 帧 ${count > 0 ? `${frame + 1}/${count}` : "—"} (由 ${fmt(displayScore)} × ${displayScale} 帧映射)`}>
             {label("weights.score", "得分")} {fmt(displayScore * displayScale)}· {label("weights.frame", "帧")} {count > 0 ? `${frame + 1}/${count}` : "—"}
           </span>

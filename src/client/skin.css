@@ -2874,11 +2874,11 @@ body[data-flash-skin="on"] #root nav[aria-label="轮次导航"] button[class*="_
  * 的高特异性覆盖，使特异性 ≥ 对应浓度规则（CSS 同 !important 比的是特异性、与源码
  * 顺序无关），置于文件最末即可压过药丸；portal 到 <body> 的 tooltip 不在栏内、本不被
  * 浓度规则命中，由首条兜底覆盖即可。不重叠正文/右栏/左栏真实文字。不依赖 dsh-flash。 */
-body[data-flash-skin="on"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a),
-body[data-flash-skin="on"] #root [class*="_rightbarCol"] [class*="_panelBody"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a),
-body[data-flash-skin="on"] #root [class*="_rightbarCol"] [data-dockkit-surface="true"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a),
-body[data-flash-skin="on"] #root [class*="_sidebarCol"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a),
-body[data-flash-skin="on"] #root [class*="_column"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a) {
+body[data-flash-skin="on"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a, div:not(:has(*))),
+body[data-flash-skin="on"] #root [class*="_rightbarCol"] [class*="_panelBody"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a, div:not(:has(*))),
+body[data-flash-skin="on"] #root [class*="_rightbarCol"] [data-dockkit-surface="true"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a, div:not(:has(*))),
+body[data-flash-skin="on"] #root [class*="_sidebarCol"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a, div:not(:has(*))),
+body[data-flash-skin="on"] #root [class*="_column"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a, div:not(:has(*))) {
   background: transparent !important;
   border-radius: 0 !important;
   padding: 0 !important;

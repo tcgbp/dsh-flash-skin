@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>特异性复现</title>
+<style>
+  /* 精确复现 skin.css 的浓度规则与 tooltip 覆盖规则的选择器 */
+  body[data-flash-skin="on"] {
+    --flash-surface: #f5f6f8;
+    --flash-text-bg-strength: 80%;
+  }
+
+  /* ==== 浓度规则(会话区) line 377: 特异性 #root(1)+_centerCol+_column+:is = (1,4,0) ==== */
+  body[data-flash-skin="on"] #root [class*="_centerCol"] [class*="_column"] :is(p, h1, h2, h3, h4, h5, h6, li, label, summary) {
+    width: fit-content !important;
+    max-width: 100% !important;
+  }
+  /* 会命中 tooltip 内 span 的“逐字药丸”——会话区在真实 skin.css 里由上面四条 :is(…a,span,strong,em)
+     (line 374-377 只列块级，line 291/321/339 才是含 span 的药丸)；但会话区药丸由 line 339 的
+     _sidebarCol span 或 line 292 的右栏给。这里模拟一条“会话区也叠药丸底色”以测覆盖能否压过。 */
+  body[data-flash-skin="on"] #root [class*="_centerCol"] [class*="_column"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, a, span, strong, em) {
+    background: color-mix(in srgb, var(--flash-surface, #f5f6f8) var(--flash-text-bg-strength, 75%), transparent) !important;
+    border-radius: 0.375em !important;
+    padding: 0.06em 0.3em !important;
+    box-decoration-break: clone !important;
+    -webkit-box-decoration-break: clone !important;
+    text-shadow: none !important;
+  }
+
+  /* ==== my tooltip 覆盖 line 2881: 特异性 #root + _column + [role]+:is = (1,4,0) ==== */
+  body[data-flash-skin="on"] #root [class*="_column"] [role="tooltip"] :is(p, h1, h2, h3, h4, h5, h6, li, td, th, label, summary, pre, code, span, strong, em, a, div:not(:has(*))) {
+    background: transparent !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-decoration-break: initial !important;
+    -webkit-box-decoration-break: initial !important;
+    text-shadow: none !important;
+  }
+</style>
+</head>
+<body data-flash-skin="on">
+  <div id="root">
+    <div class="_centerCol">
+      <div class="_column">
+        <!-- 会话区 tooltip A: 气泡是 div[role=tooltip]，内部文字 span 被浓度与覆盖双命中 -->
+        <div role="tooltip" data-name="conv-tooltip">
+          <span data-name="conv-inner">会话区 tooltip 内文字(span)</span>
+        </div>
+        <!-- 会话区 tooltip B: TurnNavigator 式内部块级文字 div.previewPrompt/previewResponse（纯文字叶子 div） -->
+        <div role="tooltip" data-name="conv-tooltip-div">
+          <div class="previewPrompt" data-name="conv-inner-div">会话区 tooltip 内文字(div 叶子)</div>
+        </div>
+        <!-- 会话区普通正文 li (对照组，不该被覆盖清掉，应保留药丸底) -->
+        <ul><li data-name="conv-body">会话正文</li></ul>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

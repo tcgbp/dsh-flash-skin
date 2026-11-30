@@ -79,8 +79,9 @@ const FLIP_KEY = "dsh-flash-skin.flip";
 const FULL_BLEED_MIN_RATIO = 1.2;
 const DRIVER_KEY = "dsh-flash-skin.driver";
 // Blend strength (%) of the translucent background chip behind chat text.
-// Persisted so the readability scrim keeps a user-tuned opacity across reloads,
-// consumed by skin.css via `--flash-text-bg-strength` on <body>.
+// Persisted so a user-tuned opacity survives reloads, consumed by skin.css via
+// `--flash-text-bg-strength` on <body>; skin.css also inversely derives the
+// stage-wide readability scrim (幕布) from this same property.
 const TEXT_BG_KEY = "dsh-flash-skin.text-bg-strength";
 const WEIGHTS_KEY = "dsh-flash-skin.weights";
 
@@ -157,13 +158,6 @@ const DEFAULT_PORTRAIT_SIZE = 100;
 const PORTRAIT_SIZE_MIN = 60;
 const PORTRAIT_SIZE_MAX = 150;
 
-// Readability scrim (中央对话区压暗层) strength (%). Persisted and consumed by
-// skin.css via the `--flash-scrim-strength` custom property (see applyScrim);
-// strength 0 is fully transparent — i.e. off — so there is no separate toggle.
-const SCRIM_STRENGTH_KEY = "dsh-flash-skin.scrim-strength";
-const DEFAULT_SCRIM_STRENGTH = 100;
-const SCRIM_STRENGTH_MIN = 0;
-const SCRIM_STRENGTH_MAX = 100;
 
 // Community "like" thumbs-up icon. Uses an SVG so it inherits currentColor
 // (the amber liked / tertiary unliked styling from skin.css), unlike emoji
@@ -726,11 +720,6 @@ class SkinPresenter {
   // into the `color-mix` fill of the chat-text readability chip.
   private textBgStrength = restoreTextBg();
   private portraitSize = restorePortraitSize();
-  // Readability-scrim strength (%) (persisted). Drives `--flash-scrim-strength`
-  // on <body>; skin.css feeds it into the central-column readability dim (see
-  // applyScrim). A strength of 0 makes the dim fully transparent — i.e. off —
-  // so there is no separate on/off switch.
-  private scrimStrength = restoreScrimStrength();
   // Per-group config mirrored from the persisted config card. images drive the
   // portrait sequence; darkLevel (absent → the top stop, axisMax - 1) drives
   // the flip to the dark shell, on the same dynamic axis as the slider.
@@ -749,7 +738,7 @@ class SkinPresenter {
   private leftPortraitsSources: readonly PortraitSource[] = [];
   private disposed = false;
   private unsubscribe: () => void;
-  // Appearance-field subscribers (text-bg / portrait-size / scrim strength):
+  // Appearance-field subscribers (text-bg / portrait-size):
   // keeps the general-settings rows and the dsh-flash quick-panel switches in
   // step when either surface changes the persisted strength. Same lightweight
   // snapshot-store shape the other rows use via useSyncExternalStore.
@@ -1032,38 +1021,6 @@ class SkinPresenter {
     else document.body.style.removeProperty("--flash-portrait-size");
   }
 
-  getScrimStrength(): number {
-    return this.scrimStrength;
-  }
-
-  setScrimStrength(strength: number) {
-    if (this.disposed) return;
-    this.scrimStrength = Math.min(SCRIM_STRENGTH_MAX, Math.max(SCRIM_STRENGTH_MIN, Math.round(strength)));
-    try {
-      localStorage.setItem(SCRIM_STRENGTH_KEY, String(this.scrimStrength));
-    } catch {
-      // storage may be unavailable
-    }
-    this.applyScrim();
-    this.emitChange();
-  }
-
-  // Mirror the palette body-variable pattern: `--flash-scrim-strength`
-  // (percentage form, e.g. "80%") scales the central readability dim's alpha;
-  // at 0% it is fully transparent (off). Only ever this skin's own CSS — no
-  // host coupling. Written as a percentage because skin.css consumes it as the
-  // interpolation amount inside color-mix(), which requires a valid <percentage>.
-  private applyScrim() {
-    if (this.disposed) return;
-    if (this.enabled) {
-      document.body.setAttribute("data-scrim", "on");
-      document.body.style.setProperty("--flash-scrim-strength", `${this.scrimStrength}%`);
-    } else {
-      document.body.removeAttribute("data-scrim");
-      document.body.style.removeProperty("--flash-scrim-strength");
-    }
-  }
-
   setPortraitSet(set: PortraitSet) {
     if (this.disposed || set.id === this.set.id) return;
     this.set = set;
@@ -1156,7 +1113,6 @@ class SkinPresenter {
       this.applyLayout();
       this.applyTextBg();
       this.applyPortraitSize();
-      this.applyScrim();
       this.applyFlip();
       this.applyPalette();
       this.portraits.start();
@@ -1175,7 +1131,6 @@ class SkinPresenter {
       this.applyLayout();
       this.applyTextBg();
       this.applyPortraitSize();
-      this.applyScrim();
       for (const name of cssVariables) document.body.style.removeProperty(name);
     }
   }
@@ -2486,7 +2441,7 @@ interface AppearanceSliderRowProps {
   format: (value: number) => string;
 }
 
-// 通用设置里的浓度/大小滑杆行（文字背景浓度、人物显示大小、幕布强度）：与快捷面板
+// 通用设置里的浓度/大小滑杆行（文字背景浓度、人物显示大小）：与快捷面板
 // 对应的 dsh-flash 开关同源——presenter 更新运行时（CSS 变量）并落 localStorage 持久
 // 化。订阅 scope 以在皮肤关闭/重开时隐藏；另外订阅 presenter 的外观变更，确保在快捷
 // 面板调整后本行也跟着刷新（外观字段不在 scope 内，故需单独监听）。
@@ -2569,21 +2524,6 @@ function PortraitSizeRow(props: Omit<AppearanceSliderRowProps, "titleKey" | "min
       max={PORTRAIT_SIZE_MAX}
       get={() => props.presenter.getPortraitSize()}
       set={(value) => props.presenter.setPortraitSize(value)}
-      format={(value) => `${value}%`}
-    />
-  );
-}
-
-// 通用设置里的「幕布强度」行：绑定 presenter.scrimStrength 读写（SCRIM_STRENGTH_KEY）。
-function ScrimStrengthRow(props: Omit<AppearanceSliderRowProps, "titleKey" | "min" | "max" | "get" | "set" | "format">) {
-  return (
-    <AppearanceSliderRow
-      {...props}
-      titleKey="scrimStrength.title"
-      min={SCRIM_STRENGTH_MIN}
-      max={SCRIM_STRENGTH_MAX}
-      get={() => props.presenter.getScrimStrength()}
-      set={(value) => props.presenter.setScrimStrength(value)}
       format={(value) => `${value}%`}
     />
   );
@@ -2699,20 +2639,6 @@ function restorePortraitSize(): number {
     // storage may be unavailable
   }
   return DEFAULT_PORTRAIT_SIZE;
-}
-
-// Restore the readability-scrim strength (%). Defaults to DEFAULT_SCRIM_STRENGTH;
-// a present but non-numeric / out-of-range value snaps back to the default.
-function restoreScrimStrength(): number {
-  try {
-    const raw = Number(localStorage.getItem(SCRIM_STRENGTH_KEY));
-    if (Number.isFinite(raw)) {
-      return Math.min(SCRIM_STRENGTH_MAX, Math.max(SCRIM_STRENGTH_MIN, Math.round(raw)));
-    }
-  } catch {
-    // storage may be unavailable
-  }
-  return DEFAULT_SCRIM_STRENGTH;
 }
 
 function readWeightsState(): { weights: CompositeWeights; tuning: SpeedTuning; formulaMode: FormulaMode } {
@@ -6516,7 +6442,6 @@ export function apply(ctx: ClientContext) {
         "layout.title": "内容居左对齐",
         "textBg.title": "文字背景浓度",
         "portraitSize.title": "人物显示大小",
-        "scrimStrength.title": "幕布强度",
         "driver.title": "强度驱动",
         "driver.manual": "手动",
         "driver.composite": "综合加权",
@@ -6589,7 +6514,6 @@ export function apply(ctx: ClientContext) {
         "layout.title": "Left-aligned layout",
         "textBg.title": "Text-chip opacity",
         "portraitSize.title": "Portrait size",
-        "scrimStrength.title": "Scrim strength",
         "driver.title": "Level driver",
         "driver.manual": "Manual",
         "driver.composite": "Composite",
@@ -6699,9 +6623,9 @@ export function apply(ctx: ClientContext) {
   }, LeftSetRow));
 
   // ── 与快捷面板同源的通用设置行 ──────────────────────────────────────────
-  // 以下三门外观控件只存在于 dsh-flash（⚡）面板的开关里：文字背景浓度、幕布
-  // 强度、人物显示大小。「通用设置」页也应能直接调节，故补成同源的
-  // settings.general.item 行。三者读写在 presenter 内完成（localStorage 持久化 +
+  // 以下两门外观控件只存在于 dsh-flash（⚡）面板的开关里：文字背景浓度、人物
+  // 显示大小。「通用设置」页也应能直接调节，故补成同源的
+  // settings.general.item 行。两者读写在 presenter 内完成（localStorage 持久化 +
   // CSS 变量生效，不依赖 dsh-flash），皮肤未启用时不显示。
   ctx.slots.inject("settings.general.item", () => ctx.slots.register({
     name: "settings.general.item",
@@ -6711,14 +6635,6 @@ export function apply(ctx: ClientContext) {
     locale: LOCALE_NAMESPACE,
     inject: () => ({ scope, presenter, t: setLabel }),
   }, TextBgRow));
-
-  ctx.slots.inject("settings.general.item", () => ctx.slots.register({
-    name: "settings.general.item",
-    id: "flash-scrim-strength",
-    order: 10.57,
-    locale: LOCALE_NAMESPACE,
-    inject: () => ({ scope, presenter, t: setLabel }),
-  }, ScrimStrengthRow));
 
   ctx.slots.inject("settings.general.item", () => ctx.slots.register({
     name: "settings.general.item",
@@ -6746,7 +6662,6 @@ export function apply(ctx: ClientContext) {
   const DRIVER_SWITCH_ID = `${PACKAGE_ID}:driver`;
   const TEXT_BG_SWITCH_ID = `${PACKAGE_ID}:text-bg-strength`;
   const PORTRAIT_SIZE_SWITCH_ID = `${PACKAGE_ID}:portrait-size`;
-  const SCRIM_STRENGTH_SWITCH_ID = `${PACKAGE_ID}:scrim-strength`;
   const DUAL_SWITCH_ID = `${PACKAGE_ID}:portrait-dual`;
   const FLIP_SWITCH_ID = `${PACKAGE_ID}:portrait-flip`;
   const LEFT_SET_SWITCH_ID = `${PACKAGE_ID}:portrait-left-set`;
@@ -7126,38 +7041,6 @@ export function apply(ctx: ClientContext) {
         },
         visible: () => presenter.isEnabled(),
       });
-      // Readability scrim strength (26.81, just under the text-bg slider at
-      // 26.8): a slider that tunes how strong the central-column readability
-      // dim (幕布) is (0–100%). Runs through the presenter
-      // (`presenter.setScrimStrength` persists via localStorage
-      // SCRIM_STRENGTH_KEY) and applies live through the
-      // `--flash-scrim-strength` custom property; skin.css mixes it into the
-      // scrim fill. At 0 the dim is fully transparent (off) — there is no
-      // separate on/off switch. Own CSS only — no host coupling.
-      const scrimStrengthDispose = reg.registerSwitch?.({
-        id: SCRIM_STRENGTH_SWITCH_ID,
-        label: () => setLabel("scrimStrength.title"),
-        cluster: FLASH_SKIN_CLUSTER,
-        icon: "sliders",
-        type: "slider",
-        group: "appearance",
-        order: 26.81,
-        min: SCRIM_STRENGTH_MIN,
-        max: SCRIM_STRENGTH_MAX,
-        step: 5,
-        getValue: () => presenter.getScrimStrength(),
-        setValue: (value) => {
-          presenter.setScrimStrength(Number(value));
-          quickControl?.notifyChange?.(SCRIM_STRENGTH_SWITCH_ID);
-        },
-        formatLabel: (value) => {
-          const n = Number(value);
-          // Scrim is 0-valid (fully transparent = off), so do not fall back to
-          // the default when the value is 0.
-          return `${Math.round(Number.isFinite(n) ? n : DEFAULT_SCRIM_STRENGTH)}%`;
-        },
-        visible: () => presenter.isEnabled(),
-      });
       // Displayed portrait size (26.6, directly under the level slider at 26.5):
       // a slider that zooms the backdrop portrait bigger or smaller (60–150% of
       // its base width). Runs through the presenter (`presenter.setPortraitSize`
@@ -7240,8 +7123,6 @@ export function apply(ctx: ClientContext) {
         else reg.unregisterSwitch?.(TEXT_BG_SWITCH_ID);
         if (typeof portraitSizeDispose === "function") portraitSizeDispose();
         else reg.unregisterSwitch?.(PORTRAIT_SIZE_SWITCH_ID);
-        if (typeof scrimStrengthDispose === "function") scrimStrengthDispose();
-        else reg.unregisterSwitch?.(SCRIM_STRENGTH_SWITCH_ID);
         offScope();
       };
     }, "flash-skin: quick switches");
